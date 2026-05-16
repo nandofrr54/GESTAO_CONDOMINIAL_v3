@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Sistema Predial · Condomínio Harmony</title>
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Harmony">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="description" content="Sistema de Gestão Predial">
+    <link rel="manifest" id="manifest-link">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%234f46e5'/><text x='50' y='70' font-size='60' text-anchor='middle' fill='white'>🏢</text></svg>">
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+    <style>
+        :root {
+            --primary: #4f46e5; --primary-hover: #4338ca; --primary-light: #e0e7ff;
+            --bg: #f8fafc; --surface: #ffffff; --surface-alt: #f1f5f9;
+            --text: #0f172a; --text-secondary: #475569; --text-muted: #94a3b8;
+            --border: #e2e8f0; --success: #10b981; --success-light: #d1fae5;
+            --warning: #f59e0b; --warning-light: #fef3c7; --danger: #ef4444;
+            --danger-light: #fee2e2; --info: #3b82f6; --info-light: #dbeafe;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.06); --shadow-md: 0 4px 6px rgba(0,0,0,0.05);
+            --shadow-lg: 0 10px 15px rgba(0,0,0,0.06); --radius-sm: 8px; --radius: 12px;
+            --radius-lg: 16px; --transition: 0.2s ease;
+        }
+        .dark {
+            --bg: #0f172a; --surface: #1e293b; --surface-alt: #334155;
+            --text: #f1f5f9; --text-secondary: #cbd5e1; --text-muted: #94a3b8;
+            --border: #334155; --primary-light: #312e81; --success-light: #064e3b;
+            --warning-light: #78350f; --danger-light: #7f1d1d; --info-light: #1e3a8a;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family:'Inter',system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; transition:background 0.3s,color 0.3s; }
+
+        .login-overlay { position:fixed; inset:0; background:linear-gradient(135deg,#1e1b4b,#312e81,#4338ca); display:flex; align-items:center; justify-content:center; z-index:9999; transition:opacity 0.4s,visibility 0.4s; }
+        .login-overlay.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+        .login-card { background:var(--surface); border-radius:var(--radius-lg); padding:40px 36px; width:420px; max-width:95vw; box-shadow:var(--shadow-lg); text-align:center; }
+        .login-card .logo { font-size:48px; margin-bottom:8px; }
+        .login-card h1 { font-size:1.8rem; font-weight:700; color:var(--text); }
+        .login-card .subtitle { color:var(--text-secondary); margin-bottom:24px; }
+        .login-card label { display:block; text-align:left; font-weight:600; font-size:0.85rem; margin-bottom:4px; color:var(--text); }
+        .login-card input, .login-card select { width:100%; padding:12px; border:2px solid var(--border); border-radius:var(--radius-sm); font-size:0.95rem; margin-bottom:14px; background:var(--surface-alt); color:var(--text); }
+        .login-card input:focus, .login-card select:focus { outline:none; border-color:var(--primary); }
+        .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:10px 18px; border-radius:var(--radius-sm); font-weight:600; cursor:pointer; border:none; transition:var(--transition); background:var(--primary); color:#fff; }
+        .btn:hover { transform:translateY(-1px); box-shadow:var(--shadow-md); }
+        .btn-primary { width:100%; padding:13px; font-size:1rem; }
+        .btn-sm { padding:6px 14px; font-size:0.8rem; }
+        .btn-success { background:var(--success); }
+        .btn-danger { background:var(--danger); }
+        .btn-outline { background:var(--surface); border:2px solid var(--border); color:var(--text); }
+        .quick-login { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:10px; }
+        .quick-login button { padding:8px 16px; border-radius:20px; border:2px solid var(--border); background:var(--surface); cursor:pointer; font-size:0.8rem; color:var(--text); }
+        .login-error { color:var(--danger); font-size:0.85rem; margin-bottom:8px; min-height:20px; }
+        .app-container { display:flex; min-height:100vh; }
+        .sidebar { width: 280px; background:var(--surface); border-right:1px solid var(--border); position:fixed; top:0; left:0; height:100vh; z-index:100; display:flex; flex-direction:column; transition:transform 0.3s; }
+        .sidebar-header { padding:20px 16px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; }
+        .sidebar-header .logo-icon { font-size:28px; flex-shrink:0; }
+        .sidebar-header .brand { font-weight:700; font-size:1.05rem; flex:1; min-width:0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sidebar-header .brand small { display:block; font-weight:400; font-size:0.7rem; color:var(--text-muted); }
+        .btn-logout-quick { background:none; border:none; color:var(--danger); font-size:1.3rem; cursor:pointer; padding:4px; flex-shrink:0; transition:var(--transition); }
+        .btn-logout-quick:hover { transform:scale(1.15); }
+        .sidebar-nav { flex:1; overflow-y:auto; padding:12px 0; }
+        .sidebar-nav a { display:flex; align-items:center; gap:10px; padding:12px 20px; margin:0 8px; border-radius:var(--radius-sm); color:var(--text-secondary); text-decoration:none; font-weight:500; font-size:0.9rem; cursor:pointer; }
+        .sidebar-nav a:hover { background:var(--surface-alt); color:var(--text); }
+        .sidebar-nav a.active { background:var(--primary-light); color:var(--primary); font-weight:600; }
+        .badge { margin-left:auto; background:var(--danger); color:#fff; border-radius:50%; width:22px; height:22px; font-size:0.7rem; display:none; align-items:center; justify-content:center; font-weight:700; }
+        .sidebar-footer { padding:16px 20px; border-top:1px solid var(--border); display:flex; align-items:center; gap:10px; }
+        .user-avatar { width:36px; height:36px; border-radius:50%; background:var(--primary); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; }
+        .user-info { flex:1; min-width:0; }
+        .user-name { font-weight:600; font-size:0.85rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .user-role { font-size:0.7rem; color:var(--text-muted); }
+        .dark-mode-toggle { background:none; border:none; font-size:1.5rem; cursor:pointer; flex-shrink:0; }
+        .main-content { flex:1; margin-left: 290px; padding:28px 32px; }
+        .page { display:none; animation:fadeSlide 0.3s; }
+        .page.active { display:block; }
+        @keyframes fadeSlide { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+        .page-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:28px; flex-wrap:wrap; gap:12px; padding-left: 4px; }
+        .page-header h2 { font-size:1.5rem; }
+        .user-badge-header { font-size:0.85rem; font-weight:500; color: var(--text-secondary); background: var(--surface-alt); padding: 6px 14px; border-radius: 20px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+        .cards-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:16px; margin-bottom:28px; }
+        .stat-card { background:var(--surface); border-radius:var(--radius); padding:20px; box-shadow:var(--shadow-sm); display:flex; align-items:center; gap:16px; border:1px solid var(--border); cursor:pointer; transition:var(--transition); }
+        .stat-card:hover { transform:translateY(-2px); box-shadow:var(--shadow-md); }
+        .stat-icon { width:52px; height:52px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:1.6rem; }
+        .stat-icon.blue { background:#dbeafe; color:#2563eb; } .stat-icon.indigo { background:#e0e7ff; color:#4f46e5; } .stat-icon.amber { background:#fef3c7; color:#d97706; } .stat-icon.green { background:#d1fae5; color:#059669; } .stat-icon.red { background:#fee2e2; color:#dc2626; }
+        .stat-value { font-size:1.8rem; font-weight:700; } .stat-label { font-size:0.8rem; color:var(--text-secondary); }
+        .card { background:var(--surface); border-radius:var(--radius); box-shadow:var(--shadow-sm); border:1px solid var(--border); padding:24px; margin-bottom:20px; }
+        .card h3 { margin-bottom:16px; }
+        .list-item { display:flex; align-items:flex-start; gap:14px; padding:14px 0; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+        .list-item:last-child { border-bottom:none; }
+        .item-icon { font-size:1.6rem; flex-shrink:0; }
+        .item-info { flex:1; min-width:180px; }
+        .item-title { font-weight:600; word-break:break-word; }
+        .item-meta { font-size:0.8rem; color:var(--text-secondary); }
+        .item-actions { display:flex; gap:6px; }
+        .tag { display:inline-block; padding:3px 12px; border-radius:20px; font-size:0.72rem; font-weight:600; }
+        .tag-pending { background:var(--warning-light); color:#92400e; } .tag-done { background:var(--success-light); color:#065f46; } .tag-urgent { background:var(--danger-light); color:#991b1b; } .tag-info { background:var(--info-light); color:#1e3a8a; }
+        .chat-area { display:flex; gap:16px; height:520px; }
+        .chat-contacts { width: 220px; background:var(--surface); border-radius:var(--radius); border:1px solid var(--border); overflow-y:auto; flex-shrink:0; }
+        .letter-group { border-bottom:1px solid var(--border); }
+        .letter-header { padding: 12px 16px; cursor:pointer; font-weight:600; font-size:0.95rem; display:flex; justify-content:space-between; align-items:center; background: var(--surface-alt); transition: var(--transition); }
+        .letter-header:hover { background: var(--border); }
+        .letter-header .arrow { transition: transform 0.2s; font-size:0.8rem; }
+        .letter-header.open .arrow { transform: rotate(90deg); }
+        .house-list { display:none; }
+        .house-list.open { display:block; }
+        .house-item { padding: 8px 16px 8px 32px; cursor:pointer; font-size:0.85rem; transition: var(--transition); border-left:3px solid transparent; }
+        .house-item:hover { background: var(--surface-alt); }
+        .house-item.active { background: var(--primary-light); border-left-color: var(--primary); color: var(--primary); font-weight:600; }
+        .admin-contact { padding: 10px 16px; cursor:pointer; font-size:0.9rem; transition: var(--transition); border-left:3px solid transparent; display: flex; align-items: center; gap: 8px; }
+        .admin-contact:hover { background: var(--surface-alt); }
+        .admin-contact.active { background: var(--primary-light); border-left-color: var(--primary); color: var(--primary); font-weight:600; }
+        .separator { border-bottom:1px solid var(--border); margin: 4px 0; }
+        .chat-messages { flex:1; background:var(--surface); border-radius:var(--radius); border:1px solid var(--border); display:flex; flex-direction:column; }
+        .msg-list { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
+        .msg-bubble { max-width:75%; padding:10px 16px; border-radius:18px; font-size:0.9rem; line-height:1.4; word-break:break-word; }
+        .msg-bubble.sent { align-self:flex-end; background:var(--primary); color:#fff; }
+        .msg-bubble.received { align-self:flex-start; background:var(--surface-alt); }
+        .msg-time { font-size:0.68rem; opacity:0.8; margin-top:4px; text-align:right; }
+        .chat-input-area { display:flex; gap:8px; padding:12px; border-top:1px solid var(--border); }
+        .chat-input-area input { flex:1; padding:10px 16px; border:2px solid var(--border); border-radius:24px; background:var(--surface-alt); color:var(--text); }
+        .chat-input-area button { border-radius:50%; width:42px; height:42px; }
+        .toast-container { position:fixed; top:20px; right:20px; z-index:9999; display:flex; flex-direction:column; gap:8px; }
+        .toast { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:14px 20px; box-shadow:var(--shadow-lg); display:flex; align-items:center; gap:10px; animation: slideInRight 0.3s ease; }
+        @keyframes slideInRight { from { transform: translateX(100%); opacity:0; } to { transform: translateX(0); opacity:1; } }
+        .toast.success { border-left: 4px solid var(--success); }
+        .toast .close-toast { margin-left:auto; cursor:pointer; background:none; border:none; font-size:1.1rem; color:var(--text-muted); }
+        .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:200; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(4px); }
+        .modal { background:var(--surface); border-radius:var(--radius-lg); padding:28px; width:560px; max-width:95vw; max-height:85vh; overflow-y:auto; }
+        .form-row { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+        .form-group { flex:1; min-width:140px; }
+        .form-group label { font-weight:600; font-size:0.82rem; display:block; margin-bottom:4px; }
+        .form-group input,.form-group select,.form-group textarea { width:100%; padding:10px 14px; border:2px solid var(--border); border-radius:var(--radius-sm); background:var(--surface-alt); color:var(--text); }
+        .modal-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:20px; }
+        .mobile-menu-btn { display:none; position:fixed; top:16px; left:16px; z-index:150; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px 14px; font-size:1.4rem; cursor:pointer; }
+        @media(max-width:768px){
+            .sidebar{transform:translateX(-100%);} .sidebar.open{transform:translateX(0);}
+            .main-content{margin-left:0;padding:70px 16px 20px;} .mobile-menu-btn{display:block;}
+            .chat-area{flex-direction:column; height:auto;} .chat-contacts{width:100%;}
+        }
+        .install-btn {
+            position: fixed; bottom: 20px; right: 20px; z-index: 9999; background: var(--primary); color: #fff; border: none;
+            border-radius: 30px; padding: 12px 24px; font-size: 1rem; font-weight: 600; cursor: pointer;
+            box-shadow: 0 4px 15px rgba(79,70,229,0.4); display: none; align-items: center; gap: 8px;
+            animation: slideInUp 0.4s ease;
+        }
+        .install-btn:hover { background: var(--primary-hover); transform: translateY(-2px); }
+        @keyframes slideInUp { from { transform: translateY(100px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    </style>
+</head>
+<body>
+    <div class="login-overlay" id="loginOverlay">
+        <div class="login-card">
+            <div class="logo">🏢</div><h1>Condomínio Harmony</h1><p class="subtitle">Sistema de Gestão Predial</p>
+            <div class="login-error" id="loginError"></div>
+            <label>👤 Perfil</label>
+            <select id="loginPerfil"><option value="">Selecione...</option><option value="admin">Síndico</option><option value="morador">Morador</option><option value="porteiro">Porteiro</option></select>
+            <label>🔑 Casa (ex: C35)</label>
+            <input type="text" id="loginApt" placeholder="Ex: C35 ou admin">
+            <label>🔒 Senha</label>
+            <input type="password" id="loginSenha" placeholder="Senha">
+            <button class="btn btn-primary" onclick="fazerLogin()">📥 Entrar</button>
+            <div style="margin-top:12px;font-size:0.78rem;">Acesso rápido:</div>
+            <div class="quick-login">
+                <button onclick="loginRapido('admin')">👔 Síndico</button>
+                <button onclick="loginRapido('porteiro')">🔔 Porteiro</button>
+            </div>
+        </div>
+    </div>
+
+    <button id="installButton" class="install-btn">📲 Instalar App</button>
+
+    <button class="mobile-menu-btn" onclick="toggleSidebar()">☰</button>
+    <div class="app-container" id="appContainer" style="display:none;">
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <span class="logo-icon">🏢</span><div class="brand">Harmony<small>Gestão Condominial</small></div>
+                <button class="btn-logout-quick" onclick="logout()">✕</button>
+            </div>
+            <nav class="sidebar-nav">
+                <a data-page="dashboard" class="active" onclick="navegar('dashboard')">📊 Dashboard</a>
+                <a data-page="avisos" onclick="navegar('avisos')">📌 Avisos</a>
+                <a data-page="mensagens" onclick="navegar('mensagens')">💬 Mensagens <span class="badge" id="badgeMensagens">0</span></a>
+                <a data-page="reservas" onclick="navegar('reservas')">📅 Reservas</a>
+                <a data-page="encomendas" onclick="navegar('encomendas')">📦 Encomendas <span class="badge" id="badgeEncomendas">0</span></a>
+                <a data-page="manutencao" onclick="navegar('manutencao')">🔧 Manutenção</a>
+                <a data-page="visitantes" onclick="navegar('visitantes')">🚗 Visitantes</a>
+                <a data-page="servicos" onclick="navegar('servicos')">🛠️ Serviços</a>
+                <a data-page="moradores" id="linkMoradores" style="display:none;" onclick="navegar('moradores')">🏘️ Moradores</a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-avatar" id="userAvatar">👤</div>
+                <div class="user-info"><div class="user-name" id="userName"></div><div class="user-role" id="userRole"></div></div>
+                <button class="dark-mode-toggle" onclick="toggleDarkMode()">🌓</button>
+            </div>
+        </aside>
+        <main class="main-content" id="mainContent">
+            <div class="page active" id="page-dashboard"></div>
+            <div class="page" id="page-avisos"></div>
+            <div class="page" id="page-mensagens"></div>
+            <div class="page" id="page-reservas"></div>
+            <div class="page" id="page-encomendas"></div>
+            <div class="page" id="page-manutencao"></div>
+            <div class="page" id="page-visitantes"></div>
+            <div class="page" id="page-servicos"></div>
+            <div class="page" id="page-moradores"></div>
+        </main>
+    </div>
+    <div class="toast-container" id="toastContainer"></div>
+    <div id="modalContainer"></div>
+
+    <script>
+        const firebaseConfig = { apiKey: "AIzaSyAoBGjXm2h0nLfVjhyFQ7hEZoQuGKMKD5k", authDomain: "dashboard-predial.firebaseapp.com", projectId: "dashboard-predial", storageBucket: "dashboard-predial.firebasestorage.app", messagingSenderId: "79900484732", appId: "1:79900484732:web:fe4b7c03fd9373ca6195f9" };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        const FIXOS = { admin: { nome:'Carlos Mendes', apt:'Admin', senha:'admin', avatar:'👔', role:'Síndico', permissoes:'admin' }, porteiro: { nome:'Roberto Alves', apt:'Portaria', senha:'porteiro', avatar:'🔔', role:'Porteiro', permissoes:'porteiro' } };
+        const COLECAO_NOMES = { avisos: 'avisos', mensagens: 'mensagens', reservas: 'reservas', encomendas: 'encomendas', manutencao: 'manutencao', visitantes: 'visitantes', servicos: 'servicos', moradores: 'moradores' };
+        function hoje(){ return new Date().toISOString().split('T')[0]; }
+        function fmtData(d){ if(!d) return '—'; const [a,m,dd]=d.split('-'); return `${dd}/${m}/${a}`; }
+        function gerarId(arr){ return arr.length? Math.max(...arr.map(i=>i.id))+1 : 1; }
+        function dadosIniciais(){ const h = new Date(); const f = d => d.toISOString().split('T')[0]; const da = n => f(new Date(h.getTime()-n*86400000)); return { avisos:[ {id:1,titulo:'Reunião Mensal',texto:'Convocamos todos para reunião no salão de festas dia 20 às 19h.',data:da(1),autor:'Síndico',categoria:'Reunião'}, {id:2,titulo:'Manutenção do Elevador',texto:'Elevador interditado para manutenção preventiva dia 22, das 8h às 12h.',data:da(3),autor:'Síndico',categoria:'Manutenção'}, {id:3,titulo:'Coleta de Lixo Reciclável',texto:'Novo dia de coleta: toda quarta-feira. Separe corretamente.',data:da(5),autor:'Síndico',categoria:'Aviso'} ], mensagens:[ {id:1,de:'Síndico',deApt:'Admin',para:'C35',texto:'João, sua reserva do salão foi confirmada.',data:da(1),lida:false}, {id:2,de:'João Silva',deApt:'C35',para:'C36',texto:'Maria, vamos combinar a festa?',data:da(2),lida:true}, {id:3,de:'Porteiro',deApt:'Portaria',para:'C35',texto:'Sr. João, encomenda chegou.',data:da(0),lida:false}, {id:4,de:'Síndico',deApt:'Admin',para:'Portaria',texto:'Roberto, favor liberar o portão das 14h.',data:da(0),lida:false}, ], reservas:[ {id:1,morador:'João Silva',apartamento:'C35',area:'Salão de Festas',data:f(new Date(h.getTime()+7*86400000)),horario:'18:00 às 22:00',status:'Confirmada'}, {id:2,morador:'Maria Oliveira',apartamento:'C36',area:'Churrasqueira',data:f(new Date(h.getTime()+3*86400000)),horario:'11:00 às 16:00',status:'Pendente'} ], encomendas:[ {id:1,apartamento:'C35',descricao:'Caixa Mercado Livre',data_recebimento:da(0),hora_recebimento:'09:30',retirada:false}, {id:2,apartamento:'C36',descricao:'Documentos Sedex',data_recebimento:da(1),hora_recebimento:'14:15',retirada:true}, ], manutencao:[ {id:1,apartamento:'C35',descricao:'Torneira da cozinha pingando',urgencia:'Média',status:'Em aberto',data:da(2)}, ], visitantes:[ {id:1,apartamento:'C35',nome:'Ana Carolina (prima)',data_prevista:f(new Date(h.getTime()+2*86400000)),placa:'ABC1D23',observacao:'Ficará 3 dias'} ], servicos:[ {id:1,apartamento:'C35',tipo:'Encanador',nome:'José Carlos',telefone:'(11) 99999-0001',data:hoje(),hora:'14:00',placa:'XYZ9A87',observacao:'Trocar torneira da cozinha',status:'Agendado'} ], moradores:[ { apt:'C35', nome:'João Silva', senha:'morador', avatar:'🏠' }, { apt:'C36', nome:'Maria Oliveira', senha:'morador', avatar:'🏠' }, { apt:'A1', nome:'Ana Souza', senha:'morador', avatar:'🏠' }, { apt:'B5', nome:'Beatriz Costa', senha:'morador', avatar:'🏠' }, ] }; }
+        async function carregarColecao(nome) { const snapshot = await db.collection(nome).get(); return snapshot.docs.map(doc => doc.data()); }
+        async function salvarColecao(nome, dados) { const colecao = db.collection(nome); const batch = db.batch(); const snapshot = await colecao.get(); snapshot.forEach(doc => batch.delete(doc.ref)); dados.forEach(item => batch.set(colecao.doc(item.id.toString()), item)); await batch.commit(); }
+        async function carregarTodosDados() { const dados = {}; for (const [chave, colecao] of Object.entries(COLECAO_NOMES)) { dados[chave] = await carregarColecao(colecao); } return dados; }
+        async function inicializarBanco() { let dados = await carregarTodosDados(); if (Object.values(dados).every(arr => arr.length === 0)) { const iniciais = dadosIniciais(); for (const [chave, colecao] of Object.entries(COLECAO_NOMES)) { await salvarColecao(colecao, iniciais[chave] || []); } dados = iniciais; } return dados; }
+
+        let dados = {};
+        let usuarioLogado = JSON.parse(localStorage.getItem('cond_usuario') || 'null');
+        let paginaAtual = 'dashboard';
+        let chatContatoAtual = 'Admin';
+        let letrasAbertas = {};
+        let ultimaContagemNaoLidas = 0;
+        let deferredPrompt = null;
+
+        function aplicarTema(){ document.body.classList.toggle('dark', localStorage.getItem('cond_dark')==='true'); }
+        function toggleDarkMode(){ const d=document.body.classList.toggle('dark'); localStorage.setItem('cond_dark', d); }
+        aplicarTema();
+
+        function getMoradores(){ return dados.moradores || []; }
+        function contarNaoLidas() { if(!usuarioLogado) return 0; const apt = usuarioLogado.apt; const adm = usuarioLogado.permissoes==='admin'||usuarioLogado.permissoes==='porteiro'; return dados.mensagens.filter(m => adm ? (m.para==='Admin' && !m.lida) : (m.para===apt && !m.lida)).length; }
+        function atualizarBadges(){ if(!usuarioLogado) return; const msgs = contarNaoLidas(); document.getElementById('badgeMensagens').style.display=msgs?'flex':'none'; document.getElementById('badgeMensagens').textContent=msgs; const encs = dados.encomendas.filter(e => { if(usuarioLogado.permissoes==='admin'||usuarioLogado.permissoes==='porteiro') return !e.retirada; return e.apartamento===usuarioLogado.apt && !e.retirada; }).length; document.getElementById('badgeEncomendas').style.display=encs?'flex':'none'; document.getElementById('badgeEncomendas').textContent=encs; }
+        function playNotificationSound() { try { const ctx = new (window.AudioContext || window.webkitAudioContext)(); const osc = ctx.createOscillator(); const gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination); osc.frequency.setValueAtTime(800, ctx.currentTime); gain.gain.setValueAtTime(0.3, ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5); osc.start(); osc.stop(ctx.currentTime + 0.5); } catch(e) {} }
+        function showToast(mensagem, tipo = 'info') { const container = document.getElementById('toastContainer'); const toast = document.createElement('div'); toast.className = `toast ${tipo}`; toast.innerHTML = `<span>🔔</span><span>${mensagem}</span><button class="close-toast" onclick="this.parentElement.remove()">✕</button>`; container.appendChild(toast); setTimeout(() => { if(toast.parentNode) toast.remove(); }, 5000); }
+        function enviarNotificacaoNativa(titulo, corpo) { if(Notification.permission === 'granted') { new Notification(titulo, { body: corpo, icon: '🏢' }); } }
+        function verificarNovasMensagens() { if(!usuarioLogado) return; const naoLidas = contarNaoLidas(); if(naoLidas > ultimaContagemNaoLidas) { playNotificationSound(); showToast(`📬 Você tem ${naoLidas} mensagem(ns) nova(s)!`, 'success'); enviarNotificacaoNativa('Nova mensagem', `Você tem ${naoLidas} mensagem(ns) não lida(s) no Condomínio Harmony.`); } ultimaContagemNaoLidas = naoLidas; atualizarBadges(); }
+        if('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+
+        async function fazerLogin(){
+            const perfil=document.getElementById('loginPerfil').value; const aptInput=document.getElementById('loginApt').value.trim(); const senha=document.getElementById('loginSenha').value.trim();
+            if(!perfil||!aptInput||!senha){ document.getElementById('loginError').textContent='Preencha todos os campos.'; return; }
+            let user = null;
+            for(const [k,v] of Object.entries(FIXOS)) { if(v.permissoes===perfil && v.apt.toLowerCase()===aptInput.toLowerCase() && v.senha===senha) { user = {...v, key:k}; break; } }
+            if(!user && perfil==='morador') {
+                try {
+                    const aptUpper = aptInput.toUpperCase().trim();
+                    const docSnap = await db.collection('moradores').doc(aptUpper).get();
+                    if(docSnap.exists) { const morador = docSnap.data(); if(morador.senha === senha) { user = { nome: morador.nome, apt: morador.apt, senha: morador.senha, avatar: morador.avatar || '🏠', role:'Morador', permissoes:'morador' }; } else { document.getElementById('loginError').textContent = 'Senha incorreta.'; return; } }
+                    else { document.getElementById('loginError').textContent = 'Casa não encontrada.'; return; }
+                } catch(e) { document.getElementById('loginError').textContent = 'Erro ao verificar credenciais.'; return; }
+            }
+            if(!user){ document.getElementById('loginError').textContent='Credenciais inválidas.'; return; }
+            usuarioLogado=user; localStorage.setItem('cond_usuario', JSON.stringify(user));
+            document.getElementById('loginOverlay').classList.add('hidden'); document.getElementById('appContainer').style.display='flex';
+            document.getElementById('userAvatar').textContent=user.avatar; document.getElementById('userName').textContent=user.nome;
+            document.getElementById('userRole').textContent=`${user.role} · ${user.apt}`;
+            document.getElementById('linkMoradores').style.display = (user.permissoes==='admin') ? 'flex' : 'none';
+            ultimaContagemNaoLidas = contarNaoLidas();
+            navegar('dashboard'); fecharSidebarMobile(); verificarNovasMensagens();
+        }
+        async function loginRapido(t){ document.getElementById('loginPerfil').value = (t==='admin'||t==='porteiro') ? t : 'morador'; document.getElementById('loginApt').value = (t==='admin') ? 'Admin' : (t==='porteiro') ? 'Portaria' : ''; document.getElementById('loginSenha').value = (t==='admin') ? 'admin' : (t==='porteiro') ? 'porteiro' : ''; document.getElementById('loginError').textContent = ''; await fazerLogin(); }
+        function logout(){ usuarioLogado=null; localStorage.removeItem('cond_usuario'); document.getElementById('loginOverlay').classList.remove('hidden'); document.getElementById('appContainer').style.display='none'; }
+        function toggleSidebar(){ document.getElementById('sidebar').classList.toggle('open'); }
+        function fecharSidebarMobile(){ document.getElementById('sidebar').classList.remove('open'); }
+        function navegar(p){ paginaAtual=p; document.querySelectorAll('.page').forEach(p=>p.classList.remove('active')); document.getElementById('page-'+p).classList.add('active'); document.querySelectorAll('.sidebar-nav a').forEach(a=>a.classList.remove('active')); const link = document.querySelector(`.sidebar-nav a[data-page="${p}"]`); if(link) link.classList.add('active'); renderizarPagina(p); fecharSidebarMobile(); }
+        function renderizarPagina(p){ switch(p){ case 'dashboard': renderDashboard(); break; case 'avisos': renderAvisos(); break; case 'mensagens': renderMensagens(); break; case 'reservas': renderReservas(); break; case 'encomendas': renderEncomendas(); break; case 'manutencao': renderManutencao(); break; case 'visitantes': renderVisitantes(); break; case 'servicos': renderServicos(); break; case 'moradores': renderMoradores(); break; } verificarNovasMensagens(); }
+        function userBadgeHTML() { if(!usuarioLogado) return ''; return `<span class="user-badge-header">👤 ${usuarioLogado.nome} · ${usuarioLogado.role} · ${usuarioLogado.apt}</span>`; }
+
+        // ========== DASHBOARD ==========
+        function renderDashboard(){
+            const apt=usuarioLogado.apt, adm=usuarioLogado.permissoes==='admin'||usuarioLogado.permissoes==='porteiro';
+            const cards=[ {icon:'📌',value:dados.avisos.length,label:'Avisos',color:'blue',page:'avisos'}, {icon:'💬',value:contarNaoLidas(),label:'Msg não lidas',color:'indigo',page:'mensagens'}, {icon:'📅',value:dados.reservas.filter(r=>r.status==='Pendente').length,label:'Reservas pendentes',color:'amber',page:'reservas'}, {icon:'📦',value:dados.encomendas.filter(e=>adm?!e.retirada:e.apartamento===apt&&!e.retirada).length,label:'Encomendas a retirar',color:'green',page:'encomendas'}, {icon:'🔧',value:dados.manutencao.filter(m=>m.status==='Em aberto').length,label:'Manutenções abertas',color:'red',page:'manutencao'}, ];
+            document.getElementById('page-dashboard').innerHTML=` <div class="page-header"><h2>📊 Dashboard</h2>${userBadgeHTML()}</div> <div class="cards-grid">${cards.map(c=>`<div class="stat-card" onclick="navegar('${c.page}')"><div class="stat-icon ${c.color}">${c.icon}</div><div><div class="stat-value">${c.value}</div><div class="stat-label">${c.label}</div></div></div>`).join('')}</div> <div class="card"><h3>🕒 Atividades Recentes</h3><div id="atividadesRecentes"></div></div>`;
+            const atvs=[]; dados.avisos.slice(-3).forEach(a=>atvs.push({tipo:'📌',texto:`<b>${a.titulo}</b> - ${a.texto.slice(0,50)}...`,data:a.data})); dados.mensagens.filter(m=>m.para===apt||(adm&&m.para==='Admin')).slice(-3).forEach(m=>atvs.push({tipo:'💬',texto:`<b>${m.de}</b>: ${m.texto.slice(0,40)}...`,data:m.data})); dados.reservas.slice(-2).forEach(r=>atvs.push({tipo:'📅',texto:`<b>${r.area}</b> - ${r.morador}`,data:r.data})); atvs.sort((a,b)=>b.data.localeCompare(a.data)); document.getElementById('atividadesRecentes').innerHTML=atvs.slice(0,5).map(a=>`<div class="list-item"><span class="item-icon">${a.tipo}</span><div class="item-info"><span class="item-meta">${fmtData(a.data)}</span><div>${a.texto}</div></div></div>`).join('')||'<p style="text-align:center;">Nenhuma atividade.</p>';
+        }
+
+        // ========== AVISOS ==========
+        function renderAvisos(){ const adm=usuarioLogado.permissoes==='admin'; const lista=[...dados.avisos].sort((a,b)=>b.data.localeCompare(a.data)); document.getElementById('page-avisos').innerHTML=` <div class="page-header"><h2>📌 Avisos</h2>${userBadgeHTML()} ${adm?'<button class="btn btn-sm" onclick="abrirModalAviso()">+ Novo</button>':''}</div> <div class="card">${lista.map(a=>`<div class="list-item"><span class="item-icon">📌</span><div class="item-info"><div class="item-title">${a.titulo} <span class="tag tag-info">${a.categoria}</span></div><div class="item-meta">${a.texto}</div><div class="item-meta">👤 ${a.autor} · 📅 ${fmtData(a.data)}</div></div>${adm?`<div class="item-actions"><button class="btn btn-sm btn-danger" onclick="removerAviso(${a.id})">🗑️</button></div>`:''}</div>`).join('')||'<p style="text-align:center;">Nenhum aviso.</p>'}</div>`; }
+        function abrirModalAviso(){ document.getElementById('modalContainer').innerHTML=`<div class="modal-overlay" onclick="if(event.target===this)fecharModal()"><div class="modal"><h3>Novo Aviso</h3><div class="form-row"><div class="form-group"><label>Título</label><input id="avisoTitulo"></div><div class="form-group"><label>Categoria</label><select id="avisoCategoria"><option>Geral</option><option>Reunião</option><option>Manutenção</option><option>Urgente</option></select></div></div><div class="form-group"><label>Texto</label><textarea id="avisoTexto"></textarea></div><div class="modal-actions"><button class="btn btn-outline btn-sm" onclick="fecharModal()">Cancelar</button><button class="btn btn-sm" onclick="salvarAviso()">Publicar</button></div></div></div>`; }
+        async function salvarAviso(){ const t=document.getElementById('avisoTitulo').value.trim(), tx=document.getElementById('avisoTexto').value.trim(); if(!t||!tx) return alert('Preencha todos os campos.'); dados.avisos.unshift({id:gerarId(dados.avisos),titulo:t,texto:tx,categoria:document.getElementById('avisoCategoria').value,data:hoje(),autor:usuarioLogado.nome}); await salvarColecao('avisos', dados.avisos); fecharModal(); renderAvisos(); renderDashboard(); }
+        async function removerAviso(id){ if(!confirm('Remover?'))return; dados.avisos=dados.avisos.filter(a=>a.id!==id); await salvarColecao('avisos', dados.avisos); renderAvisos(); renderDashboard(); }
+
+        // ========== MENSAGENS ==========
+        function renderMensagens(){
+            const apt=usuarioLogado.apt, adm=usuarioLogado.permissoes==='admin'||usuarioLogado.permissoes==='porteiro'; const moradores = getMoradores(); const casasMap = new Map();
+            for(const m of moradores) { const letra = m.apt.charAt(0).toUpperCase(); if(!casasMap.has(letra)) casasMap.set(letra, []); casasMap.get(letra).push(m.apt); }
+            for(const [letra, casas] of casasMap) casas.sort((a,b)=> parseInt(a.slice(1)) - parseInt(b.slice(1))); const letrasOrdenadas = [...casasMap.keys()].sort(); const todasCasas = [...casasMap.values()].flat();
+            if(!chatContatoAtual || (!['Admin','Portaria'].includes(chatContatoAtual) && !todasCasas.includes(chatContatoAtual))) chatContatoAtual = 'Admin';
+            const msgs = dados.mensagens.filter(m => { if(adm) return (m.deApt===chatContatoAtual && m.para==='Admin') || (m.deApt==='Admin' && m.para===chatContatoAtual) || (m.deApt===chatContatoAtual && m.para===apt) || (m.deApt===apt && m.para===chatContatoAtual); return (m.deApt===apt && m.para===chatContatoAtual) || (m.deApt===chatContatoAtual && m.para===apt); }).sort((a,b) => a.data.localeCompare(b.data));
+            msgs.forEach(m => { if(!m.lida && ((adm && m.para==='Admin') || m.para===apt)) m.lida = true; }); salvarColecao('mensagens', dados.mensagens);
+            let treeHTML = ''; treeHTML += `<div class="admin-contact ${'Admin'===chatContatoAtual?'active':''}" onclick="selecionarContatoChat('Admin')">👔 Síndico (Admin)</div>`; treeHTML += `<div class="admin-contact ${'Portaria'===chatContatoAtual?'active':''}" onclick="selecionarContatoChat('Portaria')">🔔 Porteiro</div>`; treeHTML += `<div class="separator"></div>`;
+            for(const letra of letrasOrdenadas) { const aberta = letrasAbertas[letra] || false; treeHTML += `<div class="letter-group"><div class="letter-header ${aberta?'open':''}" onclick="toggleLetra('${letra}')">📁 Alameda ${letra} <span class="arrow">▶</span></div><div class="house-list ${aberta?'open':''}">`; for(const casa of casasMap.get(letra)) { treeHTML += `<div class="house-item ${casa===chatContatoAtual?'active':''}" onclick="selecionarContatoChat('${casa}')">🏠 ${casa}</div>`; } treeHTML += `</div></div>`; }
+            document.getElementById('page-mensagens').innerHTML = ` <div class="page-header"><h2>💬 Mensagens</h2>${userBadgeHTML()}</div> <div class="chat-area"> <div class="chat-contacts">${treeHTML}</div> <div class="chat-messages"> <div class="msg-list" id="msgList">${msgs.map(m=>{ const enviado = adm ? (m.deApt==='Admin'||m.deApt===apt) : m.deApt===apt; return `<div class="msg-bubble ${enviado?'sent':'received'}">${m.texto}<div class="msg-time">${fmtData(m.data)} · ${m.de}</div></div>`; }).join('') || '<p style="text-align:center;padding:20px;">Nenhuma mensagem.</p>'}</div> <div class="chat-input-area"><input id="chatInput" placeholder="Digite..." onkeypress="if(event.key==='Enter')enviarMensagem()"><button class="btn btn-sm" onclick="enviarMensagem()">📤</button></div> </div> </div>`;
+            setTimeout(()=>{const el=document.getElementById('msgList'); if(el) el.scrollTop = el.scrollHeight;}, 100); atualizarBadges();
+        }
+        function toggleLetra(letra) { letrasAbertas[letra] = !letrasAbertas[letra]; renderMensagens(); }
+        function selecionarContatoChat(casa) { chatContatoAtual = casa; renderMensagens(); }
+        async function enviarMensagem(){ const input=document.getElementById('chatInput'); const texto=input?.value.trim(); if(!texto||!chatContatoAtual) return; const deApt=(usuarioLogado.permissoes==='admin'||usuarioLogado.permissoes==='porteiro')?'Admin':usuarioLogado.apt; dados.mensagens.push({id:gerarId(dados.mensagens),de:usuarioLogado.nome,deApt,para:chatContatoAtual,texto,data:hoje(),lida:false}); await salvarColecao('mensagens', dados.mensagens); input.value=''; renderMensagens(); atualizarBadges(); }
+
+        // ========== RESERVAS ==========
+        function renderReservas(){ const adm=usuarioLogado.permissoes==='admin'; const lista=[...dados.reservas].sort((a,b)=>b.data.localeCompare(a.data)).filter(r=>adm?true:r.apartamento===usuarioLogado.apt); document.getElementById('page-reservas').innerHTML=` <div class="page-header"><h2>📅 Reservas</h2>${userBadgeHTML()} <button class="btn btn-sm" onclick="abrirModalReserva()">+ Nova</button></div> <div class="card">${lista.map(r=>`<div class="list-item"><span class="item-icon">📅</span><div class="item-info"><div class="item-title">${r.area} <span class="tag ${r.status==='Confirmada'?'tag-done':'tag-pending'}">${r.status}</span></div><div class="item-meta">👤 ${r.morador} · ${r.apartamento}</div><div class="item-meta">📅 ${fmtData(r.data)} · 🕐 ${r.horario}</div></div><div class="item-actions">${adm&&r.status==='Pendente'?`<button class="btn btn-sm btn-success" onclick="confirmarReserva(${r.id})">✅</button>`:''}<button class="btn btn-sm btn-danger" onclick="removerReserva(${r.id})">🗑️</button></div></div>`).join('')||'<p style="text-align:center;">Nenhuma reserva.</p>'}</div>`; }
+        function abrirModalReserva(){ document.getElementById('modalContainer').innerHTML=`<div class="modal-overlay" onclick="if(event.target===this)fecharModal()"><div class="modal"><h3>Nova Reserva</h3><div class="form-row"><div class="form-group"><label>Área</label><select id="reservaArea"><option>Salão de Festas</option><option>Churrasqueira</option><option>Quadra</option><option>Piscina</option></select></div><div class="form-group"><label>Data</label><input type="date" id="reservaData" min="${hoje()}"></div></div><div class="form-group"><label>Horário</label><input id="reservaHorario" placeholder="18:00 às 22:00"></div><div class="modal-actions"><button class="btn btn-outline btn-sm" onclick="fecharModal()">Cancelar</button><button class="btn btn-sm" onclick="salvarReserva()">Solicitar</button></div></div></div>`; }
+        async function salvarReserva(){ const area=document.getElementById('reservaArea').value, data=document.getElementById('reservaData').value, hor=document.getElementById('reservaHorario').value.trim(); if(!data||!hor) return alert('Preencha data e horário.'); dados.reservas.push({id:gerarId(dados.reservas),morador:usuarioLogado.nome,apartamento:usuarioLogado.apt,area,data,horario:hor,status:'Pendente'}); await salvarColecao('reservas', dados.reservas); fecharModal(); renderReservas(); renderDashboard(); }
+        async function confirmarReserva(id){ const r=dados.reservas.find(r=>r.id===id); if(r){ r.status='Confirmada'; await salvarColecao('reservas', dados.reservas); renderReservas(); renderDashboard(); } }
+        async function removerReserva(id){ if(!confirm('Remover?'))return; dados.reservas=dados.reservas.filter(r=>r.id!==id); await salvarColecao('reservas', dados.reservas); renderReservas(); renderDashboard(); }
+
+        // ========== ENCOMENDAS ==========
+        function renderEncomendas(){ const adm=usuarioLogado.permissoes==='admin'||usuarioLogado.permissoes==='porteiro'; const lista=[...dados.encomendas].sort((a,b)=>b.data_recebimento.localeCompare(a.data_recebimento) || b.hora_recebimento.localeCompare(a.hora_recebimento)).filter(e=>adm?true:e.apartamento===usuarioLogado.apt); document.getElementById('page-encomendas').innerHTML=` <div class="page-header"><h2>📦 Encomendas</h2>${userBadgeHTML()} ${adm?'<button class="btn btn-sm" onclick="abrirModalEncomenda()">+ Registrar</button>':''}</div> <div class="card">${lista.map(e=>`<div class="list-item"><span class="item-icon">📦</span><div class="item-info"><div class="item-title">${e.descricao} <span class="tag ${e.retirada?'tag-done':'tag-pending'}">${e.retirada?'Retirada':'Pendente'}</span></div><div class="item-meta">🏠 ${e.apartamento} · 📅 ${fmtData(e.data_recebimento)} às ${e.hora_recebimento||'??'}</div></div><div class="item-actions">${!e.retirada&&(adm||e.apartamento===usuarioLogado.apt)?`<button class="btn btn-sm btn-success" onclick="marcarRetirada(${e.id})">✅ Retirar</button>`:''}${adm?`<button class="btn btn-sm btn-danger" onclick="removerEncomenda(${e.id})">🗑️</button>`:''}</div></div>`).join('')||'<p style="text-align:center;">Nenhuma encomenda.</p>'}</div>`; }
+        function abrirModalEncomenda(){ document.getElementById('modalContainer').innerHTML=`<div class="modal-overlay" onclick="if(event.target===this)fecharModal()"><div class="modal"><h3>Registrar Encomenda</h3><div class="form-row"><div class="form-group"><label>Casa</label><input id="encApt"></div><div class="form-group"><label>Data</label><input type="date" id="encData" value="${hoje()}"></div></div><div class="form-row"><div class="form-group"><label>Horário</label><input type="time" id="encHora" value="${new Date().toTimeString().slice(0,5)}"></div><div class="form-group"><label>Descrição</label><input id="encDesc"></div></div><div class="modal-actions"><button class="btn btn-outline btn-sm" onclick="fecharModal()">Cancelar</button><button class="btn btn-sm" onclick="salvarEncomenda()">Registrar</button></div></div></div>`; }
+        async function salvarEncomenda(){ const apt=document.getElementById('encApt').value.trim(), desc=document.getElementById('encDesc').value.trim(), data=document.getElementById('encData').value, hora=document.getElementById('encHora').value; if(!apt||!desc||!data||!hora) return alert('Preencha todos os campos.'); dados.encomendas.push({id:gerarId(dados.encomendas),apartamento:apt,descricao:desc,data_recebimento:data,hora_recebimento:hora,retirada:false}); await salvarColecao('encomendas', dados.encomendas); fecharModal(); renderEncomendas(); renderDashboard(); atualizarBadges(); }
+        async function marcarRetirada(id){ const e=dados.encomendas.find(e=>e.id===id); if(e){ e.retirada=true; await salvarColecao('encomendas', dados.encomendas); renderEncomendas(); renderDashboard(); atualizarBadges(); } }
+        async function removerEncomenda(id){ if(!confirm('Remover?'))return; dados.encomendas=dados.encomendas.filter(e=>e.id!==id); await salvarColecao('encomendas', dados.encomendas); renderEncomendas(); renderDashboard(); atualizarBadges(); }
+
+        // ========== MANUTENÇÃO ==========
+        function renderManutencao(){ const adm=usuarioLogado.permissoes==='admin'; const lista=[...dados.manutencao].sort((a,b)=>b.data.localeCompare(a.data)).filter(m=>adm?true:m.apartamento===usuarioLogado.apt); document.getElementById('page-manutencao').innerHTML=` <div class="page-header"><h2>🔧 Manutenção</h2>${userBadgeHTML()} <button class="btn btn-sm" onclick="abrirModalManutencao()">+ Solicitar</button></div> <div class="card">${lista.map(m=>`<div class="list-item"><span class="item-icon">🔧</span><div class="item-info"><div class="item-title">${m.apartamento} — ${m.descricao} <span class="tag ${m.status==='Resolvido'?'tag-done':(m.urgencia==='Alta'?'tag-urgent':'tag-pending')}">${m.status}</span></div><div class="item-meta">📅 ${fmtData(m.data)} · ${m.urgencia}</div></div><div class="item-actions">${adm&&m.status==='Em aberto'?`<button class="btn btn-sm btn-success" onclick="resolverManutencao(${m.id})">✅ Resolver</button>`:''}<button class="btn btn-sm btn-danger" onclick="removerManutencao(${m.id})">🗑️</button></div></div>`).join('')||'<p style="text-align:center;">Nenhuma solicitação.</p>'}</div>`; }
+        function abrirModalManutencao(){ document.getElementById('modalContainer').innerHTML=`<div class="modal-overlay" onclick="if(event.target===this)fecharModal()"><div class="modal"><h3>Solicitar Manutenção</h3><div class="form-group"><label>Descrição</label><textarea id="manDesc"></textarea></div><div class="form-row"><div class="form-group"><label>Urgência</label><select id="manUgencia"><option>Baixa</option><option>Média</option><option>Alta</option></select></div></div><div class="modal-actions"><button class="btn btn-outline btn-sm" onclick="fecharModal()">Cancelar</button><button class="btn btn-sm" onclick="salvarManutencao()">Enviar</button></div></div></div>`; }
+        async function salvarManutencao(){ const desc=document.getElementById('manDesc').value.trim(); if(!desc) return alert('Descreva o problema.'); dados.manutencao.push({id:gerarId(dados.manutencao),apartamento:usuarioLogado.apt,descricao:desc,urgencia:document.getElementById('manUgencia').value,status:'Em aberto',data:hoje()}); await salvarColecao('manutencao', dados.manutencao); fecharModal(); renderManutencao(); renderDashboard(); }
+        async function resolverManutencao(id){ const m=dados.manutencao.find(m=>m.id===id); if(m){ m.status='Resolvido'; await salvarColecao('manutencao', dados.manutencao); renderManutencao(); renderDashboard(); } }
+        async function removerManutencao(id){ if(!confirm('Remover?'))return; dados.manutencao=dados.manutencao.filter(m=>m.id!==id); await salvarColecao('manutencao', dados.manutencao); renderManutencao(); renderDashboard(); }
+
+        // ========== VISITANTES ==========
+        function renderVisitantes(){ const adm=usuarioLogado.permissoes==='admin'||usuarioLogado.permissoes==='porteiro'; const lista=[...dados.visitantes].sort((a,b)=>b.data_prevista.localeCompare(a.data_prevista)).filter(v=>adm?true:v.apartamento===usuarioLogado.apt); document.getElementById('page-visitantes').innerHTML=` <div class="page-header"><h2>🚗 Visitantes</h2>${userBadgeHTML()} <button class="btn btn-sm" onclick="abrirModalVisitante()">+ Anunciar</button></div> <div class="card">${lista.map(v=>`<div class="list-item"><span class="item-icon">🚗</span><div class="item-info"><div class="item-title">${v.nome}</div><div class="item-meta">🏠 ${v.apartamento} · 📅 ${fmtData(v.data_prevista)} ${v.placa ? `· 🚘 ${v.placa}` : ''}</div>${v.observacao?`<div class="item-meta">💬 ${v.observacao}</div>`:''}</div><div class="item-actions"><button class="btn btn-sm btn-danger" onclick="removerVisitante(${v.id})">🗑️</button></div></div>`).join('')||'<p style="text-align:center;">Nenhum visitante.</p>'}</div>`; }
+        function abrirModalVisitante(){ document.getElementById('modalContainer').innerHTML=`<div class="modal-overlay" onclick="if(event.target===this)fecharModal()"><div class="modal"><h3>Anunciar Visitante</h3><div class="form-group"><label>Nome</label><input id="visNome"></div><div class="form-row"><div class="form-group"><label>Data</label><input type="date" id="visData" min="${hoje()}"></div><div class="form-group"><label>Placa</label><input id="visPlaca" placeholder="ABC1234"></div></div><div class="form-group"><label>Observação</label><input id="visObs"></div><div class="modal-actions"><button class="btn btn-outline btn-sm" onclick="fecharModal()">Cancelar</button><button class="btn btn-sm" onclick="salvarVisitante()">Anunciar</button></div></div></div>`; }
+        async function salvarVisitante(){ const nome=document.getElementById('visNome').value.trim(), data=document.getElementById('visData').value, placa=document.getElementById('visPlaca').value.trim().toUpperCase(); if(!nome||!data) return alert('Preencha nome e data.'); dados.visitantes.push({id:gerarId(dados.visitantes),apartamento:usuarioLogado.apt,nome,data_prevista:data,placa,observacao:document.getElementById('visObs').value.trim()}); await salvarColecao('visitantes', dados.visitantes); fecharModal(); renderVisitantes(); }
+        async function removerVisitante(id){ if(!confirm('Remover?'))return; dados.visitantes=dados.visitantes.filter(v=>v.id!==id); await salvarColecao('visitantes', dados.visitantes); renderVisitantes(); }
+
+        // ========== SERVIÇOS ==========
+        function renderServicos(){ const adm=usuarioLogado.permissoes==='admin'||usuarioLogado.permissoes==='porteiro'; const lista=[...dados.servicos].sort((a,b)=>b.data.localeCompare(a.data)).filter(s=>adm?true:s.apartamento===usuarioLogado.apt); document.getElementById('page-servicos').innerHTML=` <div class="page-header"><h2>🛠️ Prestadores de Serviço</h2>${userBadgeHTML()} <button class="btn btn-sm" onclick="abrirModalServico()">+ Novo Serviço</button></div> <div class="card">${lista.map(s=>`<div class="list-item"><span class="item-icon">🔨</span><div class="item-info"><div class="item-title">${s.tipo} - ${s.nome} <span class="tag ${s.status==='Concluído'?'tag-done':'tag-pending'}">${s.status}</span></div><div class="item-meta">🏠 ${s.apartamento} | 📞 ${s.telefone} ${s.placa ? `| 🚘 ${s.placa}` : ''}</div><div class="item-meta">📅 ${fmtData(s.data)} às ${s.hora}</div>${s.observacao?`<div class="item-meta">💬 ${s.observacao}</div>`:''}</div><div class="item-actions">${adm||s.apartamento===usuarioLogado.apt?`<button class="btn btn-sm btn-danger" onclick="removerServico(${s.id})">🗑️</button>`:''}</div></div>`).join('')||'<p style="text-align:center;">Nenhum serviço cadastrado.</p>'}</div>`; }
+        function abrirModalServico(){ document.getElementById('modalContainer').innerHTML=`<div class="modal-overlay" onclick="if(event.target===this)fecharModal()"><div class="modal"><h3>Cadastrar Prestador</h3><div class="form-row"><div class="form-group"><label>Tipo</label><input id="servTipo"></div><div class="form-group"><label>Nome</label><input id="servNome"></div></div><div class="form-row"><div class="form-group"><label>Telefone</label><input id="servTelefone"></div><div class="form-group"><label>Placa</label><input id="servPlaca"></div></div><div class="form-row"><div class="form-group"><label>Data</label><input type="date" id="servData" min="${hoje()}"></div><div class="form-group"><label>Horário</label><input id="servHora" placeholder="08:00"></div></div><div class="form-row"><div class="form-group"><label>Casa (se diferente)</label><input id="servApt" value="${usuarioLogado.apt}" ${usuarioLogado.permissoes==='admin'?'':'readonly'}></div></div><div class="form-group"><label>Observação</label><input id="servObs"></div><div class="modal-actions"><button class="btn btn-outline btn-sm" onclick="fecharModal()">Cancelar</button><button class="btn btn-sm" onclick="salvarServico()">Salvar</button></div></div></div>`; }
+        async function salvarServico(){ const tipo=document.getElementById('servTipo').value.trim(), nome=document.getElementById('servNome').value.trim(), telefone=document.getElementById('servTelefone').value.trim(), placa=document.getElementById('servPlaca').value.trim().toUpperCase(), data=document.getElementById('servData').value, hora=document.getElementById('servHora').value.trim(), apt=document.getElementById('servApt').value.trim(), obs=document.getElementById('servObs').value.trim(); if(!tipo||!nome||!data||!hora||!apt) return alert('Preencha os campos obrigatórios.'); dados.servicos.push({id:gerarId(dados.servicos),apartamento:apt,tipo,nome,telefone,placa,data,hora,observacao:obs,status:'Agendado'}); await salvarColecao('servicos', dados.servicos); fecharModal(); renderServicos(); }
+        async function removerServico(id){ if(!confirm('Remover?'))return; dados.servicos=dados.servicos.filter(s=>s.id!==id); await salvarColecao('servicos', dados.servicos); renderServicos(); }
+
+        // ========== MORADORES ==========
+        function renderMoradores(){ if(usuarioLogado.permissoes!=='admin') return; const moradores = getMoradores(); document.getElementById('page-moradores').innerHTML = ` <div class="page-header"><h2>🏘️ Gerenciar Moradores</h2>${userBadgeHTML()} <button class="btn btn-sm" onclick="abrirModalMorador()">+ Novo Morador</button></div> <div class="card"> ${moradores.length === 0 ? '<p style="text-align:center;">Nenhum morador cadastrado.</p>' : `<table style="width:100%;border-collapse:collapse;"> <thead><tr style="text-align:left;border-bottom:2px solid var(--border);"><th style="padding:8px;">Casa</th><th style="padding:8px;">Nome</th><th style="padding:8px;">Senha</th><th style="padding:8px;">Ações</th></tr></thead> <tbody>${moradores.map(m => ` <tr style="border-bottom:1px solid var(--border);"> <td style="padding:8px;">🏠 ${m.apt}</td> <td style="padding:8px;">${m.nome}</td> <td style="padding:8px;">${m.senha}</td> <td style="padding:8px;"> <button class="btn btn-sm btn-outline" onclick="editarMorador('${m.apt}')">✏️</button> <button class="btn btn-sm btn-danger" onclick="removerMorador('${m.apt}')">🗑️</button> </td> </tr> `).join('')}</tbody> </table>`} </div>`; }
+        function abrirModalMorador(aptEditar = null){ const morador = aptEditar ? getMoradores().find(m => m.apt === aptEditar) : null; const titulo = morador ? 'Editar Morador' : 'Novo Morador'; document.getElementById('modalContainer').innerHTML = ` <div class="modal-overlay" onclick="if(event.target===this)fecharModal()"><div class="modal"><h3>${titulo}</h3> <div class="form-row"> <div class="form-group"><label>Casa (ex: C35)</label><input id="moradorApt" value="${morador?.apt||''}" ${morador?'readonly':''} placeholder="Letra + número"></div> <div class="form-group"><label>Nome</label><input id="moradorNome" value="${morador?.nome||''}"></div> </div> <div class="form-row"> <div class="form-group"><label>Senha</label><input id="moradorSenha" value="${morador?.senha||''}"></div> <div class="form-group"><label>Avatar (emoji)</label><input id="moradorAvatar" value="${morador?.avatar||'🏠'}"></div> </div> <div class="modal-actions"> <button class="btn btn-outline btn-sm" onclick="fecharModal()">Cancelar</button> <button class="btn btn-sm" onclick="salvarMorador('${aptEditar||''}')">💾 Salvar</button> </div> </div></div>`; }
+        async function salvarMorador(aptAntigo){ try { const apt = document.getElementById('moradorApt').value.trim().toUpperCase(); const nome = document.getElementById('moradorNome').value.trim(); const senha = document.getElementById('moradorSenha').value.trim(); const avatar = document.getElementById('moradorAvatar').value.trim() || '🏠'; if(!apt||!nome||!senha) return alert('Preencha todos os campos.'); if(!/^[A-Z]\d+$/.test(apt)) return alert('Formato inválido. Use uma letra seguida de números (ex: C35).'); const docRef = db.collection('moradores').doc(apt); if(aptAntigo && aptAntigo !== apt) { await db.collection('moradores').doc(aptAntigo).delete(); } await docRef.set({ apt, nome, senha, avatar }); fecharModal(); const index = dados.moradores.findIndex(m => m.apt === (aptAntigo || apt)); if(index !== -1) { dados.moradores[index] = { apt, nome, senha, avatar }; } else { dados.moradores.push({ apt, nome, senha, avatar }); } renderMoradores(); if(usuarioLogado && usuarioLogado.apt === apt) { usuarioLogado.nome = nome; usuarioLogado.avatar = avatar; localStorage.setItem('cond_usuario', JSON.stringify(usuarioLogado)); document.getElementById('userAvatar').textContent = avatar; document.getElementById('userName').textContent = nome; } } catch(error) { console.error('Erro ao salvar morador:', error); alert('Erro ao salvar morador. Tente novamente.'); } }
+        function editarMorador(apt){ abrirModalMorador(apt); }
+        async function removerMorador(apt){ if(!confirm(`Remover morador ${apt}?`)) return; try { await db.collection('moradores').doc(apt).delete(); dados.moradores = dados.moradores.filter(m => m.apt !== apt); renderMoradores(); } catch(e) { alert('Erro ao remover.'); } }
+
+        function fecharModal(){ document.getElementById('modalContainer').innerHTML=''; }
+
+        // ========== PWA ==========
+        window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; document.getElementById('installButton').style.display = 'flex'; });
+        document.getElementById('installButton').addEventListener('click', async () => { if (deferredPrompt) { deferredPrompt.prompt(); const { outcome } = await deferredPrompt.userChoice; if (outcome === 'accepted') { console.log('Usuário aceitou a instalação'); } deferredPrompt = null; document.getElementById('installButton').style.display = 'none'; } });
+        window.addEventListener('appinstalled', () => { console.log('App instalado com sucesso!'); });
+        function registerSW() { const manifest = { name: 'Condomínio Harmony', short_name: 'Harmony', description: 'Sistema de Gestão Predial', start_url: location.href, display: 'standalone', background_color: '#f8fafc', theme_color: '#4f46e5', icons: [ { src: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="32" fill="#4f46e5"/><text x="96" y="130" font-size="96" text-anchor="middle" fill="white">🏢</text></svg>'), sizes: '192x192', type: 'image/svg+xml' }, { src: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="64" fill="#4f46e5"/><text x="256" y="350" font-size="256" text-anchor="middle" fill="white">🏢</text></svg>'), sizes: '512x512', type: 'image/svg+xml' } ] }; const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' }); document.getElementById('manifest-link').href = URL.createObjectURL(blob); if ('serviceWorker' in navigator) { const swCode = ` const CACHE_NAME = 'harmony-v1'; const urlsToCache = [ location.href, 'https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js', 'https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js' ]; self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(urlsToCache))); }); self.addEventListener('fetch', event => { event.respondWith(caches.match(event.request).then(response => response || fetch(event.request))); }); `; const swBlob = new Blob([swCode], { type: 'application/javascript' }); navigator.serviceWorker.register(URL.createObjectURL(swBlob)).then(reg => console.log('Service Worker registrado')).catch(err => console.error('Erro no SW:', err)); } }
+
+        // ========== INICIALIZAÇÃO ==========
+        async function initApp() { try { dados = await inicializarBanco(); db.collection('mensagens').onSnapshot(snapshot => { dados.mensagens = snapshot.docs.map(doc => doc.data()); if (usuarioLogado) { verificarNovasMensagens(); if (paginaAtual === 'mensagens') renderMensagens(); else atualizarBadges(); } }); for (const colecao of Object.values(COLECAO_NOMES)) { if (colecao === 'mensagens') continue; db.collection(colecao).onSnapshot(snapshot => { dados[colecao] = snapshot.docs.map(doc => doc.data()); if (usuarioLogado && paginaAtual === colecao) renderizarPagina(colecao); if (usuarioLogado) atualizarBadges(); }); } if (usuarioLogado) { document.getElementById('loginOverlay').classList.add('hidden'); document.getElementById('appContainer').style.display='flex'; document.getElementById('userAvatar').textContent=usuarioLogado.avatar; document.getElementById('userName').textContent=usuarioLogado.nome; document.getElementById('userRole').textContent=`${usuarioLogado.role} · ${usuarioLogado.apt}`; document.getElementById('linkMoradores').style.display = (usuarioLogado.permissoes==='admin') ? 'flex' : 'none'; ultimaContagemNaoLidas = contarNaoLidas(); navegar('dashboard'); } } catch (error) { console.error('Erro ao conectar ao Firebase:', error); alert('Erro ao conectar ao banco de dados. Verifique sua conexão.'); } }
+        registerSW();
+        initApp();
+    </script>
+</body>
+</html>
